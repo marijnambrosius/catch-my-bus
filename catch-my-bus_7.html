@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catch My Bus</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0c10;
+  --surface:#111318;
+  --surface2:#191c24;
+  --border:#21252f;
+  --text:#e6e9f0;
+  --muted:#4a5068;
+  --accent:#4f8ef7;
+  --green:#22c55e;
+  --yellow:#f59e0b;
+  --orange:#f97316;
+  --red:#ef4444;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'DM Mono',monospace;
+  background:var(--bg);color:var(--text);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:32px 16px 56px;
+}
+
+/* ── HERO ──────────────────────────────────────────────────────── */
+.hero{
+  width:100%;max-width:640px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:32px 28px 28px;
+  margin-bottom:16px;
+  transition:border-color .5s, box-shadow .5s;
+  text-align:center;
+  position:relative;
+}
+
+/* top route pill */
+.route-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:100px;padding:5px 14px;
+  font-size:11px;color:var(--muted);margin-bottom:6px;
+}
+.route-pill strong{color:var(--text);font-weight:500}
+.route-arrow{color:var(--muted);margin:0 2px}
+
+/* type label */
+.conn-type{
+  font-size:11px;color:var(--muted);letter-spacing:.12em;
+  text-transform:uppercase;margin-bottom:20px;
+}
+.conn-type strong{color:var(--text)}
+
+/* big countdown */
+.hero-cd{
+  display:flex;align-items:baseline;justify-content:center;gap:4px;
+  font-family:'Space Mono',monospace;font-weight:700;
+  font-variant-numeric:tabular-nums;line-height:1;
+  margin-bottom:20px;
+}
+.hero-cd-num{font-size:96px;letter-spacing:-.02em;transition:color .4s}
+.hero-cd-sep{font-size:72px;color:var(--muted);margin-bottom:6px;animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:.45}50%{opacity:.1}}
+
+/* status badge */
+.status-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid currentColor;border-radius:8px;
+  padding:5px 14px;font-size:11px;letter-spacing:.06em;
+  text-transform:uppercase;font-weight:500;
+  margin-bottom:20px;transition:color .4s, border-color .4s;
+}
+.status-dot{width:6px;height:6px;border-radius:50%;background:currentColor;
+  animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* info line below timer */
+.hero-info{
+  font-size:11px;color:var(--muted);line-height:1.9;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+}
+.hero-info span strong{color:var(--text);font-weight:500}
+
+/* glow on card border */
+.hero.glow-green {border-color:rgba(34,197,94,.3); box-shadow:0 0 32px rgba(34,197,94,.06)}
+.hero.glow-yellow{border-color:rgba(245,158,11,.3); box-shadow:0 0 32px rgba(245,158,11,.06)}
+.hero.glow-orange{border-color:rgba(249,115,22,.3); box-shadow:0 0 32px rgba(249,115,22,.06)}
+.hero.glow-red   {border-color:rgba(239,68,68,.35); box-shadow:0 0 32px rgba(239,68,68,.08)}
+
+/* urgency text colors */
+.u-green {color:var(--green)} .u-yellow{color:var(--yellow)}
+.u-orange{color:var(--orange)} .u-red  {color:var(--red)}
+
+/* ── PER-STOP CARDS ─────────────────────────────────────────────── */
+.cards{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
+  gap:12px;width:100%;max-width:640px;
+}
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;overflow:hidden;
+}
+.card-head{
+  padding:11px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-name{
+  font-family:'Syne',sans-serif;font-weight:700;font-size:11px;
+  text-transform:uppercase;letter-spacing:.1em;color:var(--text);
+}
+.card-walk{
+  font-size:10px;color:var(--muted);
+}
+
+.card-body{padding:0}
+
+/* departure rows */
+.dep-row{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 16px;
+  border-bottom:1px solid var(--border);
+}
+.dep-row:last-child{border-bottom:none}
+.dep-row.first{background:rgba(255,255,255,.02)}
+
+.dep-badge{
+  font-family:'Syne',sans-serif;font-weight:700;font-size:11px;
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:36px;height:22px;border-radius:5px;padding:0 6px;
+  background:var(--accent);color:#fff;flex-shrink:0;
+}
+.dep-badge.train{background:#7c3aed}
+
+.dep-dest{
+  font-size:10px;color:var(--muted);flex:1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+.dep-times{
+  display:flex;align-items:center;gap:10px;flex-shrink:0;
+  font-size:11px;font-variant-numeric:tabular-nums;
+}
+.dep-clock{color:var(--text)}
+.dep-countdown{color:var(--muted);min-width:38px;text-align:right}
+.dep-cancelled{font-size:9px;color:var(--red);letter-spacing:.05em;text-transform:uppercase}
+
+/* state */
+.state{
+  display:flex;align-items:center;justify-content:center;
+  gap:8px;padding:24px 16px;color:var(--muted);font-size:11px;
+}
+.spin{
+  width:14px;height:14px;
+  border:2px solid var(--border);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* footer */
+.footer{
+  display:flex;align-items:center;justify-content:space-between;
+  width:100%;max-width:640px;margin-top:14px;gap:12px;
+}
+.refresh{
+  background:none;border:1px solid var(--border);border-radius:8px;
+  padding:7px 14px;color:var(--muted);font-family:'DM Mono',monospace;
+  font-size:10px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;
+  transition:border-color .2s,color .2s;
+}
+.refresh:hover{border-color:var(--accent);color:var(--text)}
+.upd{font-size:10px;color:var(--muted)}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;
+  background:var(--green);animation:pulse 2s ease-in-out infinite}
+</style>
+</head>
+<body>
+
+<div class="hero" id="hero">
+  <div class="state"><div class="spin"></div></div>
+</div>
+
+<div class="cards" id="cards"></div>
+
+<div class="footer">
+  <button class="refresh" onclick="loadAll()">↻ Refresh</button>
+  <span class="upd" id="upd"></span>
+</div>
+
+<script>
+const NS_KEY  = '24b6e228665e458ab4d3958539c045a7';
+const NS_HDR  = { 'Ocp-Apim-Subscription-Key': NS_KEY };
+const NS_BASE = 'https://gateway.apiportal.ns.nl/reisinformatie-api/api';
+
+// Bus stop Jan Wolkerssingel GPS (used for NS multimodal trip planner)
+const BUS_LAT = 52.09692;
+const BUS_LNG = 5.06244;
+
+
+const STOPS = [
+  { id:'train', icon:'🚆', name:'Utrecht Leidsche Rijn', walkMin:8,
+    lineType:'train', stationCode:'UTLR', fromLabel:'Leidsche Rijn' },
+  { id:'bus',   icon:'🚌', name:'Jan Wolkerssingel',     walkMin:5,
+    lineType:'bus',   tpc:'51112506',     fromLabel:'Jan Wolkerssingel' }
+];
+const DEST_STATION = 'ASD';
+const DEST_LABEL   = 'Amsterdam Centraal';
+
+const state = { train:[], bus:[] };
+let heroArrival = null;
+
+// ── utils ───────────────────────────────────────────────────────────────
+const p2   = n => String(n).padStart(2,'0');
+const mmss = s => { s=Math.max(0,s); return [p2(Math.floor(s/60)), p2(s%60)]; };
+const hhmm = dt => dt.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+
+function urgency(secs, walkSecs) {
+  const m = secs - walkSecs;
+  if (m > 300) return 'green';
+  if (m > 120) return 'yellow';
+  if (m > 0)   return 'orange';
+  return 'red';
+}
+
+function statusLabel(u) {
+  return u==='green'  ? 'on time'
+       : u==='yellow' ? 'hurry up!'
+       : u==='orange' ? 'run!'
+       : 'too late';
+}
+
+// ── NS departures ────────────────────────────────────────────────────────
+async function fetchNSDepartures(code) {
+  const res = await fetch(`${NS_BASE}/v2/departures?station=${code}&maxJourneys=20`, { headers:NS_HDR });
+  if (!res.ok) throw new Error(`NS API ${res.status}`);
+  const data = await res.json();
+  const now = new Date(), deps = [];
+  for (const d of (data.payload?.departures || [])) {
+    const t = d.actualDateTime || d.plannedDateTime;
+    if (!t) continue;
+    const dt = new Date(t);
+    const secs = Math.round((dt-now)/1000);
+    if (secs < -60) continue;
+    const dest = d.direction || '';
+    // Only keep trains heading towards Amsterdam/Utrecht direction (not Woerden)
+    // Trains from UTLR towards Amsterdam go east via Utrecht Centraal
+    // Trains towards Woerden go west — exclude those
+    const woerdenDir = /(woerden|gouda|alphen|leiden|den haag|schiphol via woerden)/i;
+    if (woerdenDir.test(dest)) continue;
+    deps.push({
+      line: d.trainCategory || d.name || '?',
+      dest,
+      dt, secs, isTrain:true,
+      track: d.actualTrack || d.plannedTrack || '',
+      cancelled: !!d.cancelled,
+    });
+  }
+  return deps.sort((a,b)=>a.dt-b.dt);
+}
+
+// ── NS trips (arrival time) ──────────────────────────────────────────────
+// Uses the trips planner for full route UTLR → ASD (via Utrecht Centraal)
+// The trips API returns multi-leg journeys; we want the arrival at the final destination
+async function fetchArrival(from, to) {
+  try {
+    const res = await fetch(
+      `${NS_BASE}/v3/trips?fromStation=${from}&toStation=${to}&originWalk=false&destinationWalk=false&dateTime=${new Date().toISOString()}`,
+      { headers:NS_HDR }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    // Pick first non-cancelled trip
+    const trip = (data.trips||[]).find(t => !t.status || t.status !== 'CANCELLED') || (data.trips||[])[0];
+    if (!trip) return null;
+    const legs = trip.legs || [];
+    if (!legs.length) return null;
+    // Walk through all legs to find the actual final arrival at destination
+    // The trip may have transfer legs (e.g. UTLR -> Utrecht Centraal -> ASD)
+    // We want the very last leg's destination arrival time
+    const last = legs[legs.length - 1];
+    const arrTime = last?.destination?.actualDateTime
+                 || last?.destination?.plannedDateTime
+                 || trip.plannedArrivalDateTime
+                 || trip.actualArrivalDateTime;
+    const destName = last?.destination?.name || to;
+    return arrTime ? { time: new Date(arrTime), dest: destName } : null;
+  } catch(e) {
+    console.warn('fetchArrival failed:', e);
+    return null;
+  }
+}
+
+// ── OVAPI bus ────────────────────────────────────────────────────────────
+// ── Bus: NS multimodal trips API from GPS coordinates ─────────────────────
+// Plans trips from Jan Wolkerssingel (by lat/lng) to Amsterdam Centraal.
+// Uses the same NS API key — no CORS issues, no extra registration needed.
+// Each trip returned starts with bus 73 → Utrecht CS → Intercity to ASD.
+// We call multiple times with staggered dateTimes to get ~5 departures.
+
+async function fetchBus() {
+  const now = new Date();
+  const deps = [];
+  const seen = new Set();
+
+  // Fetch trips starting from now, and again +30min to get enough bus departures
+  const offsets = [0, 20, 45];
+  await Promise.all(offsets.map(async (minOffset) => {
+    const dt = new Date(now.getTime() + minOffset * 60000);
+    const iso = dt.toISOString().replace(/\.\d{3}Z$/, '+00:00');
+    const url = `${NS_BASE}/v3/trips` +
+      `?originLat=${BUS_LAT}&originLng=${BUS_LNG}` +
+      `&destinationStation=${DEST_STATION}` +
+      `&dateTime=${encodeURIComponent(iso)}` +
+      `&originWalk=false&destinationWalk=false&travelClass=2&discount=NO_DISCOUNT`;
+    try {
+      const res = await fetch(url, { headers: NS_HDR });
+      if (!res.ok) return;
+      const data = await res.json();
+      for (const trip of (data.trips || [])) {
+        if (trip.status === 'CANCELLED') continue;
+        const legs = trip.legs || [];
+        // First leg should be the bus
+        const firstLeg = legs[0];
+        if (!firstLeg) continue;
+        const depStr = firstLeg.origin?.actualDateTime || firstLeg.origin?.plannedDateTime;
+        if (!depStr) continue;
+        const depDt = new Date(depStr);
+        const secs = Math.round((depDt - now) / 1000);
+        if (secs < -60) continue;
+        // Use departure time as dedup key
+        const key = depDt.toISOString();
+        if (seen.has(key)) return;
+        seen.add(key);
+        // Line number from first leg — product.number = "73"
+        const line = firstLeg.product?.number
+                  || firstLeg.product?.shortCategoryName
+                  || firstLeg.product?.longCategoryName
+                  || '?';
+        const dest = firstLeg.destination?.name || 'Utrecht Centraal';
+        // Last leg arrival at ASD
+        const lastLeg = legs[legs.length - 1];
+        const arrStr = lastLeg?.destination?.actualDateTime || lastLeg?.destination?.plannedDateTime;
+        deps.push({
+          line, dest, dt: depDt, secs, isTrain: false,
+          arrDt: arrStr ? new Date(arrStr) : null,
+          cancelled: false,
+        });
+      }
+    } catch(e) {
+      console.warn('fetchBus offset', minOffset, e.message);
+    }
+  }));
+
+  if (!deps.length) throw new Error('No bus departures found via NS trips API');
+  return deps.sort((a,b) => a.dt - b.dt);
+}
+
+// ── best departure ───────────────────────────────────────────────────────
+function bestDep() {
+  const now = new Date();
+  let best=null, bestStop=null;
+  for (const stop of STOPS) {
+    for (const d of state[stop.id]) {
+      if (d.cancelled) continue;
+      const s = Math.round((d.dt-now)/1000);
+      if (s<0) continue;
+      if (!best || d.dt<best.dt) { best=d; bestStop=stop; }
+    }
+  }
+  return {best,bestStop};
+}
+
+// ── render hero ──────────────────────────────────────────────────────────
+function renderHero() {
+  const hero = document.getElementById('hero');
+  const {best,bestStop} = bestDep();
+
+  if (!best) {
+    hero.className='hero';
+    hero.innerHTML='<div class="state">No departures found.</div>';
+    return;
+  }
+
+  const now  = new Date();
+  const secs = Math.max(0, Math.round((best.dt-now)/1000));
+  const walk = bestStop.walkMin * 60;
+  const u    = urgency(secs, walk);
+  const [mm,ss] = mmss(secs);
+  const type = bestStop.lineType==='train' ? 'Sprinter' : 'Bus '+best.line;
+
+  const arrHtml = heroArrival
+    ? `arrive <strong>${hhmm(heroArrival.time)}</strong> at <strong>${heroArrival.dest}</strong>`
+    : `arrival time loading…`;
+
+  hero.className = `hero glow-${u}`;
+  hero.innerHTML = `
+    <div class="route-pill">
+      <strong>${bestStop.fromLabel}</strong>
+      <span class="route-arrow">→</span>
+      <strong>${DEST_LABEL}</strong>
+    </div>
+
+    <div class="conn-type"><strong>${type}</strong></div>
+
+    <div class="hero-cd">
+      <span class="hero-cd-num u-${u}" id="h-mm">${mm}</span>
+      <span class="hero-cd-sep">:</span>
+      <span class="hero-cd-num u-${u}" id="h-ss">${ss}</span>
+    </div>
+
+    <div class="status-badge u-${u}" id="h-badge">
+      <span class="status-dot"></span>
+      ${statusLabel(u)}
+    </div>
+
+    <div class="hero-info">
+      <span>departs <strong>${hhmm(best.dt)}</strong>${best.track?' · track <strong>'+best.track+'</strong>':''} · walk <strong>${bestStop.walkMin} min</strong> to ${bestStop.name} station</span>
+      <span>${arrHtml}</span>
+    </div>`;
+}
+
+// ── render cards ─────────────────────────────────────────────────────────
+function renderCards() {
+  document.getElementById('cards').innerHTML = STOPS.map(s=>`
+    <div class="card" id="card-${s.id}">
+      <div class="card-head">
+        <span class="card-name">${s.icon} ${s.name}</span>
+        <span class="card-walk">🚶 ${s.walkMin} min walk</span>
+      </div>
+      <div class="card-body" id="body-${s.id}">
+        <div class="state"><div class="spin"></div></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderBody(stop) {
+  const el = document.getElementById('body-'+stop.id);
+  if (!el) return;
+  const deps = state[stop.id];
+  if (!deps.length) { el.innerHTML='<div class="state">No departures.</div>'; return; }
+
+  const now = new Date();
+  const rows = deps.slice(0,5).map((d,i) => {
+    const s = Math.max(0, Math.round((d.dt-now)/1000));
+    const [mm,ss] = mmss(s);
+    return `
+      <div class="dep-row ${i===0?'first':''}" ${i>0?`id="dr-${stop.id}-${i}"`:''}>
+        <span class="dep-badge ${d.isTrain?'train':''}">${d.line}</span>
+        <span class="dep-dest">${d.dest}</span>
+        <div class="dep-times">
+          <span class="dep-clock">${hhmm(d.dt)}</span>
+          <span class="dep-countdown" ${i===0?`id="c-cd-${stop.id}"`:''}>${mm}:${ss}</span>
+          ${d.cancelled?'<span class="dep-cancelled">canc.</span>':''}
+        </div>
+      </div>`;
+  }).join('');
+
+  el.innerHTML = rows;
+}
+
+// ── tick ─────────────────────────────────────────────────────────────────
+function tick() {
+  const now = new Date();
+
+  // expire old
+  for (const stop of STOPS)
+    while (state[stop.id].length && Math.round((state[stop.id][0].dt-now)/1000)<-60)
+      state[stop.id].shift();
+
+  // hero
+  const hMm = document.getElementById('h-mm');
+  const hSs = document.getElementById('h-ss');
+  if (hMm && hSs) {
+    const {best,bestStop} = bestDep();
+    if (best) {
+      const secs = Math.max(0, Math.round((best.dt-now)/1000));
+      const walk = bestStop.walkMin*60;
+      const u    = urgency(secs,walk);
+      const [mm,ss] = mmss(secs);
+      hMm.textContent=mm; hMm.className='hero-cd-num u-'+u;
+      hSs.textContent=ss; hSs.className='hero-cd-num u-'+u;
+      document.getElementById('hero').className='hero glow-'+u;
+      const badge = document.getElementById('h-badge');
+      if (badge) { badge.className='status-badge u-'+u; badge.innerHTML=`<span class="status-dot"></span>${statusLabel(u)}`; }
+    } else renderHero();
+  }
+
+  // cards — update first-row countdown only
+  for (const stop of STOPS) {
+    const deps = state[stop.id];
+    if (!deps.length) continue;
+    const s = Math.max(0,Math.round((deps[0].dt-now)/1000));
+    const [mm,ss] = mmss(s);
+    const cdEl = document.getElementById('c-cd-'+stop.id);
+    if (cdEl) cdEl.textContent = `${mm}:${ss}`;
+
+    // update rows 1-4
+    deps.slice(1,5).forEach((d,i) => {
+      const ns = Math.max(0,Math.round((d.dt-now)/1000));
+      const [nm,nsec] = mmss(ns);
+      const row = document.getElementById(`dr-${stop.id}-${i+1}`);
+      if (row) {
+        const cdCell = row.querySelector('.dep-countdown');
+        if (cdCell) cdCell.textContent = `${nm}:${nsec}`;
+      }
+    });
+  }
+}
+
+// ── load all ─────────────────────────────────────────────────────────────
+async function loadAll() {
+  renderCards();
+  document.getElementById('upd').textContent='';
+  heroArrival = null;
+
+  await Promise.all(STOPS.map(async stop => {
+    try {
+      state[stop.id] = stop.lineType==='train'
+        ? await fetchNSDepartures(stop.stationCode)
+        : await fetchBus();
+      renderBody(stop);
+    } catch(e) {
+      state[stop.id]=[];
+      const el=document.getElementById('body-'+stop.id);
+      if(el) el.innerHTML=`<div class="state">⚠️ ${e.message}</div>`;
+    }
+  }));
+
+  renderHero();
+
+  fetchArrival('UTLR', DEST_STATION).then(arr=>{
+    heroArrival=arr;
+    // just update the info line, no full re-render needed
+    const hero=document.getElementById('hero');
+    if (!hero) return;
+    const infoSpans = hero.querySelectorAll('.hero-info span');
+    if (infoSpans[1] && arr) {
+      infoSpans[1].innerHTML = `arrive <strong>${hhmm(arr.time)}</strong> at <strong>${arr.dest}</strong>`;
+    }
+  });
+
+  document.getElementById('upd').innerHTML =
+    '<span class="dot"></span> '+new Date().toLocaleTimeString('nl-NL');
+}
+
+// ── boot ──────────────────────────────────────────────────────────────────
+loadAll();
+setInterval(tick,   1000);
+setInterval(loadAll,60000);
+</script>
+</body>
+</html>
