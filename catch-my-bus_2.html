@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Catch My Bus</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bus">
+<meta name="theme-color" content="#f5f4f0">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23f5f4f0'/%3E%3Ctext x='90' y='120' font-size='90' text-anchor='middle'%3E%F0%9F%9A%8C%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Mono:wght@700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f4f0; --surface:#fff; --surface2:#f0ede8; --surface3:#e8e4df;
+  --border:#ddd8d2; --border2:#c4beb8;
+  --text:#18150f; --muted:#8a8178; --muted2:#b0a89f;
+  --accent:#1a56db; --train:#6d28d9; --bus:#0369a1;
+  --green:#15803d; --yellow:#92400e; --orange:#9a3412; --red:#991b1b;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'DM Mono',monospace; background:var(--bg); color:var(--text);
+  min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  padding:max(22px,env(safe-area-inset-top)) 13px max(36px,env(safe-area-inset-bottom));
+  gap:11px;
+}
+
+/* ── HERO ─────────────────────────────────────────────────────── */
+.hero{
+  width:100%; max-width:640px; background:var(--surface);
+  border:3px solid var(--border); border-radius:20px;
+  padding:26px 22px 0; text-align:center;
+  transition:border-color .5s, box-shadow .5s;
+  overflow:hidden;
+}
+.hero.ug{ border-color:#4ade80; box-shadow:0 0 0 4px rgba(74,222,128,.12), 0 4px 40px rgba(21,128,61,.13)}
+.hero.uy{ border-color:#fbbf24; box-shadow:0 0 0 4px rgba(251,191,36,.13), 0 4px 40px rgba(146,64,14,.12)}
+.hero.uo{ border-color:#fb923c; box-shadow:0 0 0 4px rgba(251,146,60,.13), 0 4px 40px rgba(154,52,18,.13)}
+.hero.ur{ border-color:#f87171; box-shadow:0 0 0 4px rgba(248,113,113,.14), 0 4px 40px rgba(153,27,27,.14)}
+
+.route-pill{
+  display:inline-flex; align-items:center; gap:5px;
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:100px; padding:3px 12px;
+  font-size:10px; color:var(--muted); margin-bottom:5px; letter-spacing:.03em;
+}
+.route-pill strong{color:var(--text); font-weight:500}
+
+.conn-type{font-size:10px; color:var(--muted); letter-spacing:.14em; text-transform:uppercase; margin-bottom:12px;}
+.conn-type strong{color:var(--text); font-weight:500}
+
+.hero-cd{
+  display:flex; align-items:baseline; justify-content:center; gap:2px;
+  font-family:'Space Mono',monospace; font-weight:700;
+  font-variant-numeric:tabular-nums; line-height:1; margin-bottom:12px;
+}
+.hnum{font-size:82px; letter-spacing:-.03em; transition:color .4s}
+.hsep{font-size:62px; color:var(--border2); margin-bottom:3px; animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+
+.ug .hnum,.ug .status-badge{color:var(--green)}
+.uy .hnum,.uy .status-badge{color:var(--yellow)}
+.uo .hnum,.uo .status-badge{color:var(--orange)}
+.ur .hnum,.ur .status-badge{color:var(--red)}
+
+.status-badge{
+  display:inline-flex; align-items:center; gap:5px;
+  border:1.5px solid currentColor; border-radius:7px;
+  padding:3px 11px; font-size:10px; letter-spacing:.1em;
+  text-transform:uppercase; font-weight:500; margin-bottom:12px;
+  transition:color .4s, border-color .4s;
+}
+.sdot{width:5px; height:5px; border-radius:50%; background:currentColor; animation:sdp 2s ease-in-out infinite}
+@keyframes sdp{0%,100%{opacity:1}50%{opacity:.2}}
+
+.hero-info{font-size:11px; color:var(--muted); line-height:1.9; display:flex; flex-direction:column; align-items:center;}
+.hero-info strong{color:var(--text); font-weight:500}
+
+/* hero missed note — plain text, no background */
+.hero-missed{
+  margin-top:12px; padding-bottom:18px;
+  font-size:10px; color:var(--muted); letter-spacing:.01em; line-height:1.5;
+}
+
+/* ── COMBINED DEPARTURES CARD ─────────────────────────────────── */
+.dcard{
+  width:100%; max-width:640px; background:var(--surface);
+  border:1.5px solid var(--border); border-radius:14px; overflow:hidden;
+}
+.dcard-head{
+  padding:10px 14px; border-bottom:1.5px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.dcard-title{font-family:'Syne',sans-serif; font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em}
+.dcard-sub{font-size:10px; color:var(--muted)}
+
+/* column header */
+.dep-thead{
+  display:flex; align-items:center; gap:8px;
+  padding:5px 14px; background:var(--surface2); border-bottom:1px solid var(--border);
+}
+.th{font-size:9px; color:var(--muted2); letter-spacing:.1em; text-transform:uppercase}
+.th-icon{width:18px; flex-shrink:0}
+.th-line{min-width:32px; text-align:center}
+.th-dest{flex:1}
+.th-dep{min-width:40px; text-align:right}
+.th-in{min-width:42px; text-align:right}
+.th-xfer{min-width:90px; text-align:right; font-size:8px}
+
+.dep-row{
+  display:flex; align-items:center; gap:8px;
+  padding:8px 14px; border-bottom:1px solid var(--border);
+  transition:background .2s;
+}
+.dep-row:last-child{border-bottom:none}
+.dep-icon{font-size:12px; width:18px; flex-shrink:0; text-align:center}
+.dep-badge{
+  font-family:'Syne',sans-serif; font-weight:700; font-size:10px;
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:32px; height:19px; border-radius:4px; padding:0 4px;
+  color:#fff; flex-shrink:0;
+}
+.dep-dest{font-size:10px; color:var(--muted); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dep-clock{color:var(--text); min-width:40px; text-align:right; font-size:11px; font-variant-numeric:tabular-nums}
+.dep-cd{color:var(--muted); min-width:42px; text-align:right; font-size:11px; font-variant-numeric:tabular-nums}
+.dep-xfer{min-width:90px; text-align:right; font-size:9px; color:var(--muted2); line-height:1.3}
+.dep-cancelled{font-size:9px; color:var(--red); text-transform:uppercase; margin-left:4px}
+
+.bus-err{padding:8px 14px; font-size:10px; color:var(--muted); border-top:1px solid var(--border)}
+
+/* ── MAP ──────────────────────────────────────────────────────── */
+.map-card{
+  width:100%; max-width:640px; background:var(--surface);
+  border:1.5px solid var(--border); border-radius:14px; overflow:hidden;
+}
+.map-head{
+  padding:10px 14px; border-bottom:1.5px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.map-title{font-family:'Syne',sans-serif; font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em}
+.map-sub{font-size:10px; color:var(--muted)}
+#map{height:290px; width:100%}
+.leaflet-container{background:#e8e3dc}
+
+@keyframes vfade{0%,100%{opacity:1}50%{opacity:.3}}
+.veh-wrap{animation:vfade 2.2s ease-in-out infinite}
+
+/* ── SETTINGS ─────────────────────────────────────────────────── */
+.settings{
+  width:100%; max-width:640px; background:var(--surface);
+  border:1.5px solid var(--border); border-radius:14px; overflow:hidden;
+}
+.settings-head{
+  padding:10px 14px; border-bottom:1.5px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; cursor:pointer;
+}
+.settings-title{font-family:'Syne',sans-serif; font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.1em}
+.settings-toggle{font-size:10px; color:var(--muted); user-select:none}
+.settings-body{padding:14px; display:none; flex-direction:column; gap:10px}
+.settings-body.open{display:flex}
+
+.field-row{display:flex; flex-direction:column; gap:4px}
+.field-label{font-size:9px; color:var(--muted); letter-spacing:.1em; text-transform:uppercase}
+.field-wrap{position:relative}
+.field-input{
+  width:100%; background:var(--surface2); border:1.5px solid var(--border);
+  border-radius:8px; padding:9px 12px; color:var(--text);
+  font-family:'DM Mono',monospace; font-size:12px; outline:none;
+  transition:border-color .2s;
+}
+.field-input:focus{border-color:var(--accent)}
+.field-input::placeholder{color:var(--muted2)}
+
+.autocomplete{
+  position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:1000;
+  background:var(--surface); border:1.5px solid var(--border);
+  border-radius:8px; overflow:hidden;
+  box-shadow:0 4px 16px rgba(0,0,0,.1);
+  display:none;
+}
+.autocomplete.open{display:block}
+.ac-item{
+  padding:9px 12px; font-size:11px; cursor:pointer;
+  border-bottom:1px solid var(--border); transition:background .15s;
+}
+.ac-item:last-child{border-bottom:none}
+.ac-item:hover,.ac-item.selected{background:var(--surface2)}
+.ac-station{color:var(--text)}
+.ac-sub{font-size:9px; color:var(--muted); margin-top:1px}
+
+.apply-btn{
+  background:var(--accent); border:none; border-radius:8px;
+  padding:9px 18px; color:#fff; font-family:'DM Mono',monospace;
+  font-size:11px; cursor:pointer; letter-spacing:.04em; transition:opacity .2s;
+  align-self:flex-end;
+}
+.apply-btn:hover{opacity:.85}
+.loc-note{font-size:10px; color:var(--muted); line-height:1.6}
+
+/* ── MISC ─────────────────────────────────────────────────────── */
+.state{display:flex; align-items:center; justify-content:center; gap:8px; padding:20px 14px; color:var(--muted); font-size:11px;}
+.spin{width:13px; height:13px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.footer{display:flex; align-items:center; justify-content:space-between; width:100%; max-width:640px; gap:12px;}
+.refresh{
+  background:none; border:1.5px solid var(--border); border-radius:8px;
+  padding:7px 14px; color:var(--muted); font-family:'DM Mono',monospace;
+  font-size:10px; letter-spacing:.1em; text-transform:uppercase; cursor:pointer;
+  transition:border-color .2s, color .2s;
+}
+.refresh:hover{border-color:var(--accent); color:var(--text)}
+.upd{font-size:10px; color:var(--muted)}
+.dot{display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--green); animation:sdp 2s ease-in-out infinite}
+</style>
+</head>
+<body>
+
+<div class="hero" id="hero"><div class="state"><div class="spin"></div></div></div>
+
+<div class="dcard" id="dcard">
+  <div class="dcard-head">
+    <span class="dcard-title">Next departures</span>
+  </div>
+  <div class="dep-thead">
+    <span class="th th-icon"></span>
+    <span class="th th-line">Line</span>
+    <span class="th th-dest">Direction</span>
+    <span class="th th-dep">Departure time</span>
+    <span class="th th-in">In</span>
+    <span class="th th-xfer">Transfer instruction</span>
+  </div>
+  <div id="dcard-body"><div class="state"><div class="spin"></div></div></div>
+</div>
+
+<div class="settings" id="settings-panel">
+  <div class="settings-head" onclick="toggleSettings()">
+    <span class="settings-title">⚙ Route settings</span>
+    <span class="settings-toggle" id="stoggle">▼ expand</span>
+  </div>
+  <div class="settings-body" id="settings-body">
+    <div class="field-row">
+      <div class="field-label">🏁 Destination</div>
+      <div class="field-wrap">
+        <input class="field-input" id="dest-input" placeholder="e.g. Amsterdam Centraal" autocomplete="off" oninput="acSearch('dest')" onkeydown="acKey(event,'dest')">
+        <div class="autocomplete" id="dest-ac"></div>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field-label">📍 Departure location <span style="color:var(--muted2)">(optional — overrides GPS)</span></div>
+      <div class="field-wrap">
+        <input class="field-input" id="origin-input" placeholder="e.g. Utrecht, Jan Wolkerssingel" autocomplete="off" oninput="acSearch('origin')" onkeydown="acKey(event,'origin')">
+        <div class="autocomplete" id="origin-ac"></div>
+      </div>
+    </div>
+    <div class="loc-note" id="loc-note">📡 Using your live GPS location as departure point.</div>
+    <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap">
+      <button class="clear-btn" id="clear-origin-btn" onclick="clearOrigin()" style="display:none;background:none;border:1.5px solid var(--border);border-radius:8px;padding:7px 12px;color:var(--muted);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.06em;cursor:pointer">× Use GPS</button>
+      <button class="apply-btn" onclick="applySettings()">Apply & reload →</button>
+    </div>
+  </div>
+</div>
+
+<div class="map-card" id="map-card">
+  <div class="map-head" onclick="toggleMap()" style="cursor:pointer">
+    <span class="map-title">📍 Live Map</span>
+    <span class="map-sub" id="map-status-wrap"><span id="map-status">requesting location…</span> <span id="map-toggle" style="margin-left:8px;color:var(--muted2)">▼ expand</span></span>
+  </div>
+  <div id="map" style="display:none"></div>
+</div>
+
+<div class="footer">
+  <button class="refresh" onclick="loadAll()">↻ Refresh</button>
+  <span class="upd" id="upd"></span>
+</div>
+
+<script>
+// ─── NS API ─────────────────────────────────────────────────────────────────
+const NS_KEY  = '24b6e228665e458ab4d3958539c045a7';
+const NS_HDR  = {'Ocp-Apim-Subscription-Key': NS_KEY};
+const NS_BASE = 'https://gateway.apiportal.ns.nl/reisinformatie-api/api';
+
+// ─── Default config (overridable) ───────────────────────────────────────────
+let config = {
+  destStation: 'ASD',
+  destLabel:   'Amsterdam Centraal',
+  // stops near home — recalculated dynamically when GPS or manual origin is set
+  stops: [
+    {id:'train', icon:'🚆', name:'Utrecht Leidsche Rijn', walkMin:8,
+     lineType:'train', stationCode:'UTLR', fromLabel:'Leidsche Rijn',
+     lat:52.08974, lng:5.04876, col:'#6d28d9'},
+    {id:'bus', icon:'🚌', name:'Jan Wolkerssingel', walkMin:5,
+     lineType:'bus', fromLabel:'Jan Wolkerssingel',
+     lat:52.09692, lng:5.06244, col:'#0369a1'},
+  ]
+};
+
+// Approximate route polylines (to Utrecht CS)
+const TRAIN_ROUTE_PTS = [[52.08974,5.04876],[52.08900,5.05600],[52.09050,5.07000],[52.09300,5.08600],[52.09350,5.10100],[52.09150,5.11500],[52.08950,5.12350]];
+const BUS_ROUTE_PTS   = [[52.09692,5.06244],[52.09820,5.07100],[52.09600,5.08300],[52.09350,5.09600],[52.09150,5.11200],[52.08950,5.12350]];
+
+// ─── State ──────────────────────────────────────────────────────────────────
+const state = {train:[], bus:[]};
+let heroArrival = null;
+let userLatLng  = null; // [lat, lng] from GPS
+let manualOrigin = null; // {lat,lng,label} if user typed
+
+// ─── Utils ───────────────────────────────────────────────────────────────────
+const p2   = n => String(n).padStart(2,'0');
+const mmss = s => {s=Math.max(0,s); return [p2(Math.floor(s/60)),p2(s%60)];};
+const hhmm = dt => dt.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+const haversineMin = (lat1,lng1,lat2,lng2) => {
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  const d=2*R*Math.asin(Math.sqrt(a)); // km
+  return Math.ceil(d/0.08); // ~80m/min walking → minutes
+};
+
+function urgency(s,w){const m=s-w; return m>300?'g':m>120?'y':m>0?'o':'r';}
+function urgLabel(u){return {g:'on time',y:'hurry up!',o:'run!',r:'too late'}[u];}
+function urgClass(u){return {g:'ug',y:'uy',o:'uo',r:'ur'}[u];}
+
+// ─── Walk time calculation ────────────────────────────────────────────────────
+function getOriginCoords() {
+  if (manualOrigin) return {lat:manualOrigin.lat, lng:manualOrigin.lng};
+  if (userLatLng)   return {lat:userLatLng[0], lng:userLatLng[1]};
+  return null;
+}
+
+function updateWalkTimesForOrigin(lat, lng, isStation) {
+  if (isStation) {
+    // At a station: walk time to itself is 0, to others calculate normally
+    config.stops.forEach(stop => {
+      const dist = haversineMin(lat, lng, stop.lat, stop.lng);
+      // If within ~200m consider it 0 (at the stop)
+      stop.walkMin = dist <= 3 ? 0 : dist;
+    });
+  } else {
+    config.stops.forEach(stop => {
+      stop.walkMin = haversineMin(lat, lng, stop.lat, stop.lng);
+    });
+  }
+}
+
+function updateWalkTimes() {
+  const origin = getOriginCoords();
+  if (!origin) return;
+  const isStation = manualOrigin?.isStation || false;
+  updateWalkTimesForOrigin(origin.lat, origin.lng, isStation);
+}
+
+// ─── NS Departures (train) ────────────────────────────────────────────────────
+async function fetchNSDepartures(code) {
+  const res = await fetch(`${NS_BASE}/v2/departures?station=${code}&maxJourneys=20`,{headers:NS_HDR});
+  if (!res.ok) throw new Error(`NS API ${res.status}`);
+  const data = await res.json();
+  const now=new Date(), deps=[];
+  for (const d of (data.payload?.departures||[])) {
+    const t=d.actualDateTime||d.plannedDateTime; if(!t) continue;
+    const dt=new Date(t), secs=Math.round((dt-now)/1000); if(secs<-60) continue;
+    const dest=d.direction||'';
+    if(/(woerden|gouda|alphen|leiden|den haag|schiphol via woerden)/i.test(dest)) continue;
+    deps.push({line:d.trainCategory||d.name||'?', dest, dt, secs, isTrain:true,
+      track:d.actualTrack||d.plannedTrack||'', cancelled:!!d.cancelled,
+      journeyNumber:d.journeyNumber});
+  }
+  return deps.sort((a,b)=>a.dt-b.dt);
+}
+
+// ─── NS Trips v3 for trains (gets transfer info) ──────────────────────────────
+async function fetchTrainTrips(fromCode) {
+  const now=new Date(), tripXfers=new Map();
+  try{
+    await Promise.all([0,20,45].map(async off=>{
+      const dt=new Date(now.getTime()+off*60000);
+      const iso=dt.toISOString().replace(/\.\d{3}Z$/,'+00:00');
+      const url=`${NS_BASE}/v3/trips?fromStation=${fromCode}&toStation=${config.destStation}&dateTime=${encodeURIComponent(iso)}&originWalk=false&destinationWalk=false&travelClass=2`;
+      const res=await fetch(url,{headers:NS_HDR}); if(!res.ok) return;
+      const data=await res.json();
+      for(const trip of (data.trips||[])){
+        if(trip.status==='CANCELLED') continue;
+        const legs=trip.legs||[]; if(!legs.length) continue;
+        const depStr=legs[0].origin?.actualDateTime||legs[0].origin?.plannedDateTime; if(!depStr) continue;
+        const depDt=new Date(depStr);
+        const key=hhmm(depDt);
+        if(tripXfers.has(key)) continue;
+        let xfer=null;
+        if(legs.length>1){
+          const leg0=legs[0], leg1=legs[1];
+          const xStation=leg0.destination?.name||'';
+          const xTrack=leg1.origin?.actualTrack||leg1.origin?.plannedTrack||'';
+          const arr0Str=leg0.destination?.actualDateTime||leg0.destination?.plannedDateTime||'';
+          const dep1Str=leg1.origin?.actualDateTime||leg1.origin?.plannedDateTime||'';
+          const xWait=(arr0Str&&dep1Str)?Math.max(0,Math.round((new Date(dep1Str)-new Date(arr0Str))/60000)):null;
+          const xLine=leg1.product?.shortCategoryName||leg1.product?.number||'';
+          xfer={station:xStation,track:xTrack,wait:xWait,line:xLine};
+        }
+        const last=legs[legs.length-1];
+        const arrStr=last?.destination?.actualDateTime||last?.destination?.plannedDateTime;
+        tripXfers.set(key,{xfer,tripMin:arrStr?Math.round((new Date(arrStr)-depDt)/60000):null});
+      }
+    }));
+  }catch(e){console.warn('fetchTrainTrips',e.message);}
+  return tripXfers;
+}
+
+
+async function fetchBus(stop) {
+  const now=new Date(), deps=[], seen=new Set();
+  await Promise.all([0,22,48].map(async off=>{
+    const dt=new Date(now.getTime()+off*60000);
+    const iso=dt.toISOString().replace(/\.\d{3}Z$/,'+00:00');
+    const url=`${NS_BASE}/v3/trips?originLat=${stop.lat}&originLng=${stop.lng}`+
+      `&destinationStation=${config.destStation}&dateTime=${encodeURIComponent(iso)}`+
+      `&originWalk=false&destinationWalk=false&travelClass=2&discount=NO_DISCOUNT`;
+    try{
+      const res=await fetch(url,{headers:NS_HDR}); if(!res.ok) return;
+      const data=await res.json();
+      for(const trip of (data.trips||[])){
+        if(trip.status==='CANCELLED') continue;
+        const legs=trip.legs||[], first=legs[0]; if(!first) continue;
+        const depStr=first.origin?.actualDateTime||first.origin?.plannedDateTime; if(!depStr) continue;
+        const depDt=new Date(depStr), secs=Math.round((depDt-now)/1000); if(secs<-60) continue;
+        const key=depDt.toISOString(); if(seen.has(key)) return; seen.add(key);
+        // Transfer info: examine all legs for a connecting leg
+        let xfer = null;
+        if (legs.length > 1) {
+          // Find the leg that arrives at destination — the penultimate leg's connection
+          const leg0 = legs[0];
+          const leg1 = legs[1];
+          const xStation = leg0.destination?.name || leg0.destinationActual?.name || '';
+          const xTrack   = leg1.origin?.actualTrack || leg1.origin?.plannedTrack || leg1.originActual?.track || '';
+          const arr0Str  = leg0.destination?.actualDateTime || leg0.destination?.plannedDateTime || leg0.destinationActual?.actualDateTime || '';
+          const dep1Str  = leg1.origin?.actualDateTime || leg1.origin?.plannedDateTime || leg1.originActual?.actualDateTime || '';
+          const xWait    = (arr0Str && dep1Str) ? Math.max(0, Math.round((new Date(dep1Str)-new Date(arr0Str))/60000)) : null;
+          const xLine    = leg1.product?.shortCategoryName || leg1.product?.number || leg1.name || '';
+          xfer = {station:xStation, track:xTrack, wait:xWait, line:xLine};
+        }
+        const last=legs[legs.length-1];
+        const arrStr=last?.destination?.actualDateTime||last?.destination?.plannedDateTime;
+        const tripMin=arrStr?Math.round((new Date(arrStr)-depDt)/60000):null;
+        deps.push({
+          line:first.product?.number||first.product?.shortCategoryName||'?',
+          dest:first.destination?.name||'Utrecht Centraal',
+          dt:depDt, secs, isTrain:false, cancelled:false,
+          arrDt:arrStr?new Date(arrStr):null, tripMin, xfer
+        });
+      }
+    }catch(e){console.warn('fetchBus',off,e.message);}
+  }));
+  if(!deps.length) throw new Error('No bus departures found');
+  return deps.sort((a,b)=>a.dt-b.dt);
+}
+
+// ─── NS Arrival time (for hero) ────────────────────────────────────────────────
+async function fetchArrival(fromCode) {
+  try{
+    const iso=new Date().toISOString().replace(/\.\d{3}Z$/,'+00:00');
+    const res=await fetch(`${NS_BASE}/v3/trips?fromStation=${fromCode}&toStation=${config.destStation}&originWalk=false&destinationWalk=false&dateTime=${encodeURIComponent(iso)}`,{headers:NS_HDR});
+    if(!res.ok) return null;
+    const data=await res.json();
+    const trip=(data.trips||[]).find(t=>t.status!=='CANCELLED')||(data.trips||[])[0];
+    if(!trip) return null;
+    const legs=trip.legs||[], last=legs[legs.length-1];
+    const t=last?.destination?.actualDateTime||last?.destination?.plannedDateTime;
+    const depStr=trip.legs[0]?.origin?.actualDateTime||trip.legs[0]?.origin?.plannedDateTime;
+    const tripMin=(t&&depStr)?Math.round((new Date(t)-new Date(depStr))/60000):null;
+    return t?{time:new Date(t),dest:last?.destination?.name||config.destLabel,tripMin}:null;
+  }catch{return null;}
+}
+
+// ─── Best catchable departure ───────────────────────────────────────────────────
+function allDeps() {
+  // Merge and sort all departures across stops
+  const now = new Date();
+  const all = [];
+  for (const stop of config.stops) {
+    for (const d of (state[stop.id]||[])) {
+      const s = Math.round((d.dt-now)/1000);
+      if (s < -60) continue;
+      all.push({...d, stop});
+    }
+  }
+  return all.sort((a,b)=>a.dt-b.dt);
+}
+
+function bestCatchable() {
+  const now = new Date();
+  const all = allDeps();
+  // First dep where we can still make it (secsLeft >= walkMin*60)
+  const catchable = all.find(d => Math.round((d.dt-now)/1000) >= d.stop.walkMin*60);
+  // First dep overall (might be missed)
+  const first = all[0]||null;
+  return {catchable, first};
+}
+
+// ─── Render hero ───────────────────────────────────────────────────────────────
+function renderHero() {
+  const hero = document.getElementById('hero');
+  const {catchable, first} = bestCatchable();
+  const now = new Date();
+
+  if (!catchable && !first) {
+    hero.className='hero';
+    hero.innerHTML='<div class="state">No departures found.</div>';
+    return;
+  }
+
+  const dep   = catchable || first;
+  const stop  = dep.stop;
+  const secs  = Math.max(0, Math.round((dep.dt-now)/1000));
+  const walk  = stop.walkMin*60;
+  const u     = urgency(secs, walk);
+  const uCls  = urgClass(u);
+  const [mm,ss] = mmss(secs);
+  const type  = stop.lineType==='train'?'Sprinter':'Bus '+dep.line;
+
+  const arrHtml = heroArrival
+    ?`arrive <strong>${hhmm(heroArrival.time)}</strong> at <strong>${heroArrival.dest}</strong>`+
+     (heroArrival.tripMin?` · <strong>${heroArrival.tripMin} min</strong> total`:``)
+    :`loading arrival…`;
+
+  // Missed footer: plain text, no background
+  let missedHtml = '';
+  if (catchable && first && first !== catchable) {
+    const missedSecs = Math.round((first.dt-now)/1000);
+    const [fm,fs] = mmss(Math.max(0,missedSecs));
+    const fType = first.stop.lineType==='train'?'Sprinter':'bus '+first.line;
+    missedHtml = `<div class="hero-missed">too late to catch the ${fType} leaving in ${fm}:${fs} — showing next option</div>`;
+  }
+
+  // Walk text: "walk X min to [stop]" — 0 means at the stop already
+  const walkText = stop.walkMin > 0
+    ? `walk <strong>${stop.walkMin} min</strong> to ${stop.name}`
+    : `at <strong>${stop.name}</strong>`;
+
+  hero.className=`hero ${uCls}`;
+  hero.innerHTML=`
+    <div class="route-pill">
+      <strong>${stop.fromLabel}</strong>
+      <span style="color:var(--muted)">→</span>
+      <strong>${config.destLabel}</strong>
+    </div>
+    <div class="conn-type"><strong>${type}</strong></div>
+    <div class="hero-cd">
+      <span class="hnum" id="h-mm">${mm}</span>
+      <span class="hsep">:</span>
+      <span class="hnum" id="h-ss">${ss}</span>
+    </div>
+    <div class="status-badge" id="h-badge">
+      <span class="sdot"></span>${urgLabel(u)}
+    </div>
+    <div class="hero-info">
+      <span>${walkText} · departs <strong>${hhmm(dep.dt)}</strong>${dep.track?' · track <strong>'+dep.track+'</strong>':''}</span>
+      <span>${arrHtml}</span>
+    </div>
+    ${missedHtml}`;
+}
+
+// ─── Render combined departures card ──────────────────────────────────────────
+function renderDcard() {
+  const {catchable} = bestCatchable();
+  const now = new Date();
+  // All deps except the one shown in hero
+  const all = allDeps().filter(d => !catchable || d.dt.getTime() !== catchable.dt.getTime() || d.stop.id !== catchable.stop.id);
+
+  const rows = all.slice(0,8).map((d,i) => {
+    const s = Math.max(0, Math.round((d.dt-now)/1000));
+    const [mm,ss] = mmss(s);
+    const col = d.isTrain ? '#6d28d9' : '#0369a1';
+    // Transfer instruction
+    let xferHtml = '';
+    if (d.xfer && d.xfer.station) {
+      const waitStr = d.xfer.wait != null ? `${d.xfer.wait} min` : '';
+      const trackStr = d.xfer.track ? ` · track ${d.xfer.track}` : '';
+      const lineStr = d.xfer.line ? ` (${d.xfer.line})` : '';
+      xferHtml = `${waitStr} at ${d.xfer.station}${trackStr}${lineStr}`.trim();
+    } else if (d.isTrain && d.track) {
+      xferHtml = `track ${d.track} direct`;
+    }
+    return `<div class="dep-row" id="dcr-${i}">
+      <span class="dep-icon">${d.isTrain?'🚆':'🚌'}</span>
+      <span class="dep-badge" style="background:${col}">${d.line}</span>
+      <span class="dep-dest">${d.dest}</span>
+      <span class="dep-clock">${hhmm(d.dt)}</span>
+      <span class="dep-cd" id="dcc-${i}">${mm}:${ss}</span>
+      <span class="dep-xfer">${xferHtml}</span>
+      ${d.cancelled?'<span class="dep-cancelled">canc.</span>':''}
+    </div>`;
+  }).join('');
+
+  // Bus error notice if bus failed
+  const busErr = (state.bus.length===0 && !busLoading)
+    ? `<div class="bus-err">🚌 Bus data unavailable</div>` : '';
+
+  document.getElementById('dcard-body').innerHTML = rows || '<div class="state">No further options.</div>';
+  if (busErr) document.getElementById('dcard-body').innerHTML += busErr;
+}
+
+let busLoading = false;
+
+// ─── Tick ───────────────────────────────────────────────────────────────────────
+function tick() {
+  const now = new Date();
+  for (const stop of config.stops)
+    while((state[stop.id]||[]).length && Math.round((state[stop.id][0].dt-now)/1000)<-60)
+      state[stop.id].shift();
+
+  // Hero
+  const hMm=document.getElementById('h-mm'), hSs=document.getElementById('h-ss');
+  if (hMm&&hSs) {
+    const {catchable,first}=bestCatchable();
+    const dep=catchable||first;
+    if (dep) {
+      const s=Math.max(0,Math.round((dep.dt-now)/1000)), w=dep.stop.walkMin*60;
+      const u=urgency(s,w), uCls=urgClass(u), [mm,ss]=mmss(s);
+      hMm.textContent=mm; hSs.textContent=ss;
+      document.getElementById('hero').className=`hero ${uCls}`;
+      const b=document.getElementById('h-badge');
+      if(b){b.className='status-badge';b.innerHTML=`<span class="sdot"></span>${urgLabel(u)}`;}
+    } else renderHero();
+  }
+
+  // Dcard countdowns
+  const all = allDeps();
+  const {catchable:c2} = bestCatchable();
+  const filtered = all.filter(d=>!c2||d.dt.getTime()!==c2.dt.getTime()||d.stop.id!==c2.stop.id);
+  filtered.slice(0,8).forEach((d,i)=>{
+    const s=Math.max(0,Math.round((d.dt-now)/1000)), [mm,ss]=mmss(s);
+    const el=document.getElementById(`dcc-${i}`);
+    if(el) el.textContent=`${mm}:${ss}`;
+  });
+}
+
+// ─── MAP ──────────────────────────────────────────────────────────────────────
+let map=null, userMarker=null, walkLine=null, routeMuted={}, routeBold={}, vehMarkers={};
+
+function initMap() {
+  map=L.map('map',{zoomControl:false,attributionControl:true});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+    {maxZoom:19,subdomains:'abcd',attribution:'© CartoDB'}).addTo(map);
+  map.setView([52.090,5.056],14);
+
+  // Stop markers (always shown)
+  config.stops.forEach(stop=>{
+    L.marker([stop.lat,stop.lng],{icon:L.divIcon({
+      className:'',iconSize:[28,28],iconAnchor:[14,14],
+      html:`<div style="width:28px;height:28px;border-radius:50%;background:${stop.col};border:2.5px solid #fff;box-shadow:0 1px 8px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;font-size:13px">${stop.icon}</div>`
+    })}).addTo(map).bindTooltip(stop.name,{direction:'top',offset:[0,-14]});
+  });
+  // Don't call refreshMapLines here — map is hidden at boot
+}
+
+function refreshMapLines() {
+  // Remove old lines
+  Object.values(routeMuted).forEach(l=>l&&l.remove());
+  Object.values(routeBold).forEach(l=>l&&l.remove());
+  routeMuted={}; routeBold={};
+
+  const {catchable} = bestCatchable();
+  if (!catchable) return;
+  const pts = catchable.stop.id==='train' ? TRAIN_ROUTE_PTS : BUS_ROUTE_PTS;
+  const col = catchable.stop.col;
+  routeMuted.active = L.polyline(pts,{color:col,weight:3,opacity:.18}).addTo(map);
+  routeBold.active  = L.polyline(pts,{color:col,weight:3.5,opacity:.82}).addTo(map);
+}
+
+let _walkTargetId = null;
+function updateUserOnMap(ll) {
+  if (!userMarker) {
+    userMarker=L.marker(ll,{
+      icon:L.divIcon({className:'',iconSize:[14,14],iconAnchor:[7,7],
+        html:`<div style="width:14px;height:14px;border-radius:50%;background:#1a56db;border:2.5px solid #fff;box-shadow:0 1px 8px rgba(26,86,219,.5)"></div>`}),
+      zIndexOffset:1000
+    }).addTo(map).bindTooltip('You',{direction:'top',offset:[0,-10]});
+  } else { userMarker.setLatLng(ll); }
+
+  // Walk line to the first-arriving (catchable) stop — rebuild if target stop changed
+  const {catchable} = bestCatchable();
+  const targetStop = catchable ? catchable.stop : config.stops[0];
+  const pts = [ll, [targetStop.lat, targetStop.lng]];
+  if (walkLine && _walkTargetId !== targetStop.id) {
+    walkLine.remove(); walkLine = null;
+  }
+  if (walkLine) { walkLine.setLatLngs(pts); }
+  else {
+    walkLine = L.polyline(pts,{color:targetStop.col,weight:2,dashArray:'4 6',opacity:0.6}).addTo(map);
+    _walkTargetId = targetStop.id;
+  }
+}
+
+function updateVehicleMarkers() {
+  const now = new Date();
+  const {catchable} = bestCatchable();
+  if (!catchable) return;
+
+  // Only show vehicle for the first-arriving mode
+  const stop = catchable.stop;
+  const pts  = stop.id==='train' ? TRAIN_ROUTE_PTS : BUS_ROUTE_PTS;
+  const secsLeft = Math.max(0, Math.round((catchable.dt-now)/1000));
+  const maxSecs  = stop.id==='train' ? 480 : 420;
+  const frac     = Math.max(0, Math.min(0.88, 1-(secsLeft/maxSecs)));
+  const pt       = interpolate(pts, frac);
+  placeVehMarker(stop.id, pt[0], pt[1], stop.icon, stop.col);
+
+  // Remove vehicle of other mode
+  const otherId = stop.id==='train'?'bus':'train';
+  if (vehMarkers[otherId]) { vehMarkers[otherId].remove(); delete vehMarkers[otherId]; }
+
+  fitBounds();
+}
+
+function interpolate(route,frac){
+  if(frac<=0) return route[0]; if(frac>=1) return route[route.length-1];
+  let total=0;
+  for(let i=1;i<route.length;i++) total+=Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]);
+  let target=frac*total,acc=0;
+  for(let i=1;i<route.length;i++){
+    const seg=Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]);
+    if(acc+seg>=target){const t=(target-acc)/seg;return[route[i-1][0]+t*(route[i][0]-route[i-1][0]),route[i-1][1]+t*(route[i][1]-route[i-1][1])];}
+    acc+=seg;
+  }
+  return route[route.length-1];
+}
+
+function placeVehMarker(id,lat,lng,emoji,col){
+  const html=`<div class="veh-wrap" style="width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid ${col};box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;font-size:15px">${emoji}</div>`;
+  const icon=L.divIcon({className:'',html,iconSize:[30,30],iconAnchor:[15,15]});
+  if(vehMarkers[id]){vehMarkers[id].setLatLng([lat,lng]);}
+  else{vehMarkers[id]=L.marker([lat,lng],{icon,zIndexOffset:600}).addTo(map);}
+}
+
+function fitBounds(){
+  const pts=[];
+  const origin=getOriginCoords();
+  if(origin) pts.push([origin.lat,origin.lng]);
+  config.stops.forEach(s=>pts.push([s.lat,s.lng]));
+  Object.values(vehMarkers).forEach(m=>pts.push([m.getLatLng().lat,m.getLatLng().lng]));
+  if(pts.length<2) return;
+  try{map.fitBounds(L.latLngBounds(pts).pad(0.22));}catch{}
+}
+
+// ─── Geolocation ────────────────────────────────────────────────────────────────
+function startGeolocation() {
+  if (!navigator.geolocation) {
+    document.getElementById('map-status').textContent='Location not available';
+    document.getElementById('loc-note').textContent='📍 GPS not available. Enter a departure location below.';
+    return;
+  }
+  navigator.geolocation.watchPosition(pos=>{
+    if (manualOrigin) return; // user overrode with manual
+    userLatLng=[pos.coords.latitude,pos.coords.longitude];
+    document.getElementById('map-status').textContent='Live';
+    document.getElementById('loc-note').textContent=`📡 Using GPS: ${userLatLng[0].toFixed(4)}, ${userLatLng[1].toFixed(4)}`;
+    updateWalkTimes();
+    if(map && mapInitialized) updateUserOnMap(userLatLng);
+  },()=>{
+    document.getElementById('map-status').textContent='Location denied';
+    document.getElementById('loc-note').textContent='📍 Location denied. Enter a departure location below.';
+  },{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
+}
+
+// ─── Map toggle ───────────────────────────────────────────────────────────────
+let mapInitialized = false;
+function toggleMap(){
+  const mapDiv=document.getElementById('map');
+  const tog=document.getElementById('map-toggle');
+  const open=mapDiv.style.display==='none';
+  mapDiv.style.display=open?'block':'none';
+  tog.textContent=open?'▲ collapse':'▼ expand';
+  if(open && !mapInitialized){
+    mapInitialized=true;
+    // Leaflet needs a size hint after becoming visible
+    setTimeout(()=>{
+      map.invalidateSize();
+      refreshMapLines();
+      updateVehicleMarkers();
+      const origin=getOriginCoords();
+      if(origin) updateUserOnMap([origin.lat,origin.lng]);
+    },50);
+  }
+}
+
+// ─── Settings panel ───────────────────────────────────────────────────────────
+function toggleSettings(){
+  const body=document.getElementById('settings-body');
+  const tog=document.getElementById('stoggle');
+  const open=body.classList.toggle('open');
+  tog.textContent=open?'▲ collapse':'▼ expand';
+}
+
+function applySettings(){
+  updateWalkTimes();
+  loadAll();
+  document.getElementById('settings-body').classList.remove('open');
+  document.getElementById('stoggle').textContent='▼ expand';
+}
+
+// ─── Autocomplete ─────────────────────────────────────────────────────────────
+let acTimers={dest:null,origin:null}, acSelected={dest:-1,origin:-1}, acResults={dest:[],origin:[]};
+
+// Origin field: search NS stations AND free addresses via Nominatim
+async function acSearch(field) {
+  clearTimeout(acTimers[field]);
+  const val=document.getElementById(field+'-input').value.trim();
+  if(val.length<2){closeAc(field);return;}
+  acTimers[field]=setTimeout(async()=>{
+    try{
+      let results=[];
+      if(field==='dest'){
+        // destination: stations only
+        const res=await fetch(`${NS_BASE}/v2/stations?q=${encodeURIComponent(val)}&limit=6`,{headers:NS_HDR});
+        if(res.ok){
+          const data=await res.json();
+          results=(data.payload||[])
+            .filter(s=>s.stationType!=='FACULTATIEF_STATION')
+            .slice(0,6)
+            .map(s=>({
+              label:s.namen?.lang||s.namen?.middel||s.code,
+              sub:s.code+' · station',
+              type:'station', code:s.code,
+              lat:s.lat, lng:s.lng
+            }));
+        }
+      } else {
+        // origin: stations first, then address geocoding
+        const [stRes,addrRes]=await Promise.allSettled([
+          fetch(`${NS_BASE}/v2/stations?q=${encodeURIComponent(val)}&limit=3`,{headers:NS_HDR}),
+          fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(val+', Netherlands')}&format=json&limit=4&countrycodes=nl`,
+            {headers:{'Accept-Language':'nl','User-Agent':'CatchMyBus/1.0'}})
+        ]);
+        if(stRes.status==='fulfilled'&&stRes.value.ok){
+          const data=await stRes.value.json();
+          results.push(...(data.payload||[])
+            .filter(s=>s.stationType!=='FACULTATIEF_STATION')
+            .slice(0,3)
+            .map(s=>({
+              label:s.namen?.lang||s.namen?.middel||s.code,
+              sub:s.code+' · station (walk: 0 min)',
+              type:'station', code:s.code,
+              lat:s.lat, lng:s.lng,
+              isStation:true
+            })));
+        }
+        if(addrRes.status==='fulfilled'&&addrRes.value.ok){
+          const addr=await addrRes.value.json();
+          results.push(...addr.slice(0,4).map(a=>({
+            label:a.display_name.split(',').slice(0,2).join(',').trim(),
+            sub:a.display_name.split(',').slice(2,4).join(',').trim()||'address',
+            type:'address',
+            lat:parseFloat(a.lat), lng:parseFloat(a.lon)
+          })));
+        }
+      }
+      acResults[field]=results;
+      acSelected[field]=-1;
+      const ac=document.getElementById(field+'-ac');
+      if(!results.length){ac.classList.remove('open');return;}
+      ac.innerHTML=results.map((r,i)=>`
+        <div class="ac-item" data-i="${i}" onmousedown="acPick('${field}',${i})">
+          <div class="ac-station">${r.label}</div>
+          <div class="ac-sub">${r.sub}</div>
+        </div>`).join('');
+      ac.classList.add('open');
+    }catch(e){console.warn('ac error',e);}
+  },280);
+}
+
+function acPick(field,i){
+  const r=acResults[field][i]; if(!r) return;
+  document.getElementById(field+'-input').value=r.label;
+  if(field==='dest'){
+    config.destStation=r.code;
+    config.destLabel=r.label;
+  } else {
+    // origin: store coords and whether it's a station
+    manualOrigin={
+      lat:r.lat, lng:r.lng,
+      label:r.label,
+      code:r.code||null,
+      isStation:r.isStation||false
+    };
+    const note=r.isStation
+      ?`📍 Departure: ${r.label} (station — walk time: 0 min)`
+      :`📍 Departure: ${r.label}`;
+    document.getElementById('loc-note').textContent=note;
+    document.getElementById('clear-origin-btn').style.display='inline-block';
+    updateWalkTimesForOrigin(r.lat,r.lng,r.isStation);
+  }
+  closeAc(field);
+}
+
+function clearOrigin(){
+  manualOrigin=null;
+  document.getElementById('origin-input').value='';
+  document.getElementById('clear-origin-btn').style.display='none';
+  const gps=userLatLng;
+  if(gps){
+    document.getElementById('loc-note').textContent=`📡 Using GPS: ${gps[0].toFixed(4)}, ${gps[1].toFixed(4)}`;
+    updateWalkTimes();
+  } else {
+    document.getElementById('loc-note').textContent='📡 Using your live GPS location as departure point.';
+  }
+}
+
+function acKey(e,field){
+  const ac=document.getElementById(field+'-ac');
+  const items=ac.querySelectorAll('.ac-item');
+  if(e.key==='ArrowDown'){acSelected[field]=Math.min(acSelected[field]+1,items.length-1);highlightAc(field,items);}
+  else if(e.key==='ArrowUp'){acSelected[field]=Math.max(acSelected[field]-1,0);highlightAc(field,items);}
+  else if(e.key==='Enter'&&acSelected[field]>=0){e.preventDefault();acPick(field,acSelected[field]);}
+  else if(e.key==='Escape'){closeAc(field);}
+}
+function highlightAc(field,items){items.forEach((el,i)=>el.classList.toggle('selected',i===acSelected[field]));}
+function closeAc(field){document.getElementById(field+'-ac').classList.remove('open');}
+document.addEventListener('click',()=>{closeAc('dest');closeAc('origin');});
+
+// ─── Load all ─────────────────────────────────────────────────────────────────
+async function loadAll() {
+  document.getElementById('hero').innerHTML='<div class="state"><div class="spin"></div></div>';
+  document.getElementById('dcard-body').innerHTML='<div class="state"><div class="spin"></div></div>';
+  document.getElementById('upd').textContent='';
+  heroArrival=null;
+  busLoading=true;
+
+  updateWalkTimes();
+
+  // Fetch train departures + trip details in parallel
+  const trainStop=config.stops.find(s=>s.lineType==='train');
+  if(trainStop){
+    try{
+      const [deps, xferMap] = await Promise.all([
+        fetchNSDepartures(trainStop.stationCode),
+        fetchTrainTrips(trainStop.stationCode)
+      ]);
+      // Merge xfer data into deps
+      state.train = deps.map(d => {
+        const key = hhmm(d.dt);
+        const extra = xferMap.get(key);
+        return extra ? {...d, xfer:extra.xfer, tripMin:extra.tripMin} : d;
+      });
+    }catch(e){
+      state.train=[];
+      console.warn('train fetch failed',e.message);
+    }
+  }
+
+  // Fetch bus
+  const busStop=config.stops.find(s=>s.lineType==='bus');
+  if(busStop){
+    try{
+      state.bus=await fetchBus(busStop);
+    }catch(e){
+      state.bus=[];
+      console.warn('bus fetch failed',e.message);
+    }
+  }
+  busLoading=false;
+
+  renderHero();
+  renderDcard();
+
+  // Arrival time for hero (from train stop)
+  if(trainStop){
+    fetchArrival(trainStop.stationCode).then(arr=>{
+      heroArrival=arr;
+      const hero=document.getElementById('hero');
+      if(!hero) return;
+      const spans=hero.querySelectorAll('.hero-info span');
+      if(spans[1]&&arr){
+        const durText=arr.tripMin?` · <strong>${arr.tripMin} min</strong> total`:'';
+        spans[1].innerHTML=`arrive <strong>${hhmm(arr.time)}</strong> at <strong>${arr.dest}</strong>${durText}`;
+      }
+    });
+  }
+
+  document.getElementById('upd').innerHTML='<span class="dot"></span> '+new Date().toLocaleTimeString('nl-NL');
+
+  if(map && mapInitialized){
+    refreshMapLines();
+    updateVehicleMarkers();
+    const origin=getOriginCoords();
+    if(origin) updateUserOnMap([origin.lat,origin.lng]);
+  }
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+initMap();
+startGeolocation();
+loadAll();
+setInterval(tick,1000);
+setInterval(loadAll,60000);
+setInterval(()=>{if(map && mapInitialized) updateVehicleMarkers();},30000);
+</script>
+</body>
+</html>
